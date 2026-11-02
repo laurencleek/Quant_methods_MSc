@@ -329,18 +329,11 @@ summary(M2)
 coefplot(M2, add=TRUE, col.pts="red", cex.pts=1, offset=0.1)
 rm(prestige.sub1)
 
-# Take second random sample (w/out replacement) of size 40 from the dataset prestige.data
-prestige.sub2 <- prestige.data[sample(1:nrow(prestige.data), 40, replace=FALSE),]
+# Take second random sample (w/out replacement) of size 20 from the dataset prestige.data
+prestige.sub2 <- prestige.data[sample(1:nrow(prestige.data), 20, replace=FALSE),]
 M3 <- lm(Prestige ~ WC + Prof + Education + Income + Women, data=prestige.sub2)
 summary(M3)
 coefplot(M3, add=TRUE, col.pts="blue", cex.pts=1, offset=-0.1)
 rm(prestige.sub2)
-# Result: with only 40 occupations the CIs are much wider and the estimates jump around
+# Result: with only 20 occupations the CIs are much wider and the estimates jump around
 #         between samples: smaller samples mean less precise estimates
-
-
-##### 7. Exercises #####
-# (1) Add the variable 'Women' as a squared term or recode it into a dummy (more than 50% women).
-#     Does the model fit improve?
-# (2) Change the reference category of Type to "White collar" and interpret the new coefficients.
-# (3) Re-run the sample size demonstration with 20 and with 80 occupations. What happens to the CIs?
