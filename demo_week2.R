@@ -38,7 +38,7 @@ for (p in pkgs) {
 }
 
 # Copy/save default plot parameters (in case they get messed up later)
-par(las=1)
+par(las=1, cex=1.4)   # cex = enlarge text/symbols in base R plots (1 = default)
 opar <- par(no.readonly=TRUE)
 
 ##### 1. Preparing Data Set #####
@@ -145,7 +145,7 @@ lines(loess.smooth(prestige.data$Education, prestige.data$Prestige, span=0.7), c
 
 # more sophisticated scatter plots with lowess regression lines and CIs (ggplot2 library)
 plot.Education <- ggplot(prestige.data, aes(Education, Prestige)) +
-    theme_bw() +
+    theme_bw(base_size=18) +
     theme(
        plot.background = element_blank()
       ,panel.border = element_rect(colour="black")
@@ -157,7 +157,7 @@ plot.Education <- ggplot(prestige.data, aes(Education, Prestige)) +
 plot.Education
 
 plot.Income <- ggplot(prestige.data, aes(Income, Prestige)) +
-    theme_bw() +
+    theme_bw(base_size=18) +
     theme(
        plot.background = element_blank()
       ,panel.border = element_rect(colour="black")
@@ -171,7 +171,7 @@ plot.Income
 #         flattens out. We keep the linear model for now; Week 3 shows how to detect and fix this
 
 plot.Women <- ggplot(prestige.data, aes(Women, Prestige)) +
-    theme_bw() +
+    theme_bw(base_size=18) +
     theme(
        plot.background = element_blank()
       ,panel.border = element_rect(colour="black")
@@ -188,7 +188,7 @@ plot.Type <- ggplot(prestige.data, aes(Type, Prestige)) +
 			stat_summary(fun="mean", geom="bar", fill="Grey", color="Black") +
 			stat_summary(fun.data=mean_cl_normal, geom="errorbar", width=0.2) +
 			labs(x="Occupation type", y="Prestige") +
-			theme_bw() +
+			theme_bw(base_size=18) +
 			theme(plot.background = element_blank()
 				,panel.border = element_rect(colour="black")
 				,panel.grid.major = element_blank()
@@ -315,7 +315,6 @@ par(opar)
 
 
 ##### 6. Demonstration/Extension: Sample size effects on CIs and robustness check of model #####
-
 # Display estimated model again using coefplot() ('arm' library)
 coefplot(M1, xlim=c(-25,75), mar=c(1,5,5.1,2), cex.var=1, cex.pts=1, main="Linear Regression Estimates")
 

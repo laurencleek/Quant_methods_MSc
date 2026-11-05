@@ -219,8 +219,3 @@ Prestige[Prestige$large.residual.3, ]
 Prestige$large.hat.value <- hatvalues(M1) == max(hatvalues(M1))
 Prestige[Prestige$large.hat.value, ]
 # -> general.managers: highest leverage (hat = 0.34) due to extreme income (~25,900)
-
-### 5. Exercises
-# (1) Re-run the diagnostics (plots, vif, residual.checks) for M2. What has changed compared to M1?
-# (2) Which occupations are flagged as influential in M2? Look at them with Prestige[ "name", ]
-# (3) Add the predictor 'type' (occupation type) to the model. Do the assumptions still hold?
