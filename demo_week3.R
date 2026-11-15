@@ -66,7 +66,7 @@ plot(M1)          #same plots, but combined in a single plot (four panels)
 par(mfrow=c(1,1))
 
 ## Alternative: Request six different residual plots individually
-plot(M1, 1)  #residuals vs. fitted
+
 # Result: red line is mostly flat, with a slight bend at the high end -> mild non-linearity (traced to income, see residualPlots below)
 # Linear relationship -> should have a horizontal line with no distinct patterns
 plot(M1, 2)  #normal Q-Q

@@ -229,11 +229,3 @@ axis(side=4)
 par(las=0)
 mtext("Number of Occupations", side=4, line=2)
 par(opar)
-
-
-##### Exercises #####
-# (1) Swap the roles: plot the conditional effect of Education at different levels of Income.
-#     (Hint: in slopes(), use variables="Education" and datagrid(Income=...)).
-#     Is the interpretation the same?
-# (2) Re-estimate the model with Women as the moderator (Education:Women). Is there an interaction?
-# (3) Why is it risky to read the 'Income' coefficient of M1 on its own?
