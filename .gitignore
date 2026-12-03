@@ -18,6 +18,10 @@ data/raw/
 data/large/
 outputs/
 
+# Secrets (LLM API keys)
+.Renviron
+.env
+
 # Excel temp/lock files
 ~$*
 .~lock.*

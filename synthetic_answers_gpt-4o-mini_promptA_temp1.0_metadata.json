@@ -1,0 +1,21 @@
+{
+  "date_generated": "2026-12-03T16:33:23.011852+00:00",
+  "base_url": "https://api.openai.com/v1",
+  "model": "gpt-4o-mini",
+  "temperature": 1.0,
+  "prompt_version": "A",
+  "prompt_example": [
+    {
+      "role": "system",
+      "content": "<PERSONA> You are taking part in a survey. Answer the question as this person would."
+    },
+    {
+      "role": "user",
+      "content": "Please tell me on a score of 0-10 how much you personally trust the parliament of your country. 0 means you do not trust it at all, and 10 means you have complete trust.\n\nAnswer on a scale from 0 (No trust at all) to 10 (Complete trust).\n\nReply with a single number only."
+    }
+  ],
+  "n_sample": 40,
+  "robustness_n": null,
+  "seed": 2026,
+  "n_unparsed": 0
+}
