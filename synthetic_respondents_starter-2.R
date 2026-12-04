@@ -19,7 +19,8 @@
 #
 # How to use it
 #   - First do the one-time setup in section 0 below: packages, working
-#     directory, and EITHER an API key (B) OR a local model via Ollama (C).
+#     directory, and EITHER an API key (B, for OpenAI or OpenRouter) OR a
+#     local model via Ollama (C).
 #   - Run it first as is with DRY_RUN <- TRUE. It uses example_data.csv
 #     (fake data), prints a few prompts and calls no LLM.
 #   - Then edit every block marked EDIT for your own dataset and question.
@@ -82,6 +83,31 @@
 # provider's website straight away and create a new one. Removing the file
 # from git afterwards is NOT enough: it stays in the git history.
 #
+# --- B2. OpenRouter: many models through one key ------------------------------
+# OpenRouter (https://openrouter.ai) is a gateway: one account and one key give
+# access to hundreds of models (OpenAI, Anthropic, Google, and open-weight
+# models such as Llama, Qwen and Mistral). The code is the same as for OpenAI.
+# 1. Make an account and buy a SMALL amount of credit (5-10 dollars is plenty).
+#    OpenRouter charges a fee on each credit purchase (check its FAQ), so one
+#    small top-up is cheaper than many tiny ones. Leave auto top-up OFF.
+# 2. Create a key at https://openrouter.ai/settings/keys and give it a CREDIT
+#    LIMIT (e.g. 2 dollars). When the limit is reached the key simply stops
+#    working: no surprise bills.
+# 3. In https://openrouter.ai/settings/privacy, turn off providers that may
+#    train on your prompts. The script also asks for this per request.
+# 4. Store the key in .Renviron as LLM_API_KEY, exactly as in steps 2-4 of
+#    section B above.
+# 5. Pick a model at https://openrouter.ai/models and copy its full ID, e.g.
+#    "openai/gpt-4o-mini" or "meta-llama/llama-3.1-8b-instruct". Check its
+#    price per million input/output tokens before you run.
+#    Models ending in ":free" cost nothing but have low daily request limits:
+#    300 personas may not fit in one day.
+#    Many ":free" models log or train on prompts, so with the privacy
+#    settings of step 3 they are often unavailable (HTTP 404, see below).
+# For reproducibility: the same model ID can be served by different providers
+# (sometimes with different quantisation). Report the model ID and the date,
+# and check which provider served your calls on the Activity page.
+#
 # --- C. Free local model with Ollama -------------------------------------------
 # Ollama runs open-weight models on your own computer: no key, no costs,
 # nothing leaves your laptop. It is slower than a commercial API, and small
@@ -110,7 +136,13 @@
 #   HTTP 401             -> the key is wrong, has a typo or was deleted
 #   HTTP 429             -> too many requests (raise PAUSE_SECONDS) or no
 #                           credit left on your account
-#   HTTP 404             -> wrong MODEL name, or (Ollama) model not pulled yet
+#   HTTP 404             -> wrong MODEL name, or (Ollama) model not pulled yet,
+#                           or (OpenRouter) no provider of this model meets
+#                           your privacy settings: pick another model
+#   HTTP 402 / 403       -> (OpenRouter) no credit left, or the key's credit
+#                           limit is reached: that is the limit doing its job
+#   On HTTP 400-404 the script stops at once. Answers so far are saved: fix
+#   the problem and run again, and it carries on where it stopped.
 #   "cannot open file"   -> wrong working directory or DATA_PATH, see A3
 # =============================================================================
 
@@ -133,20 +165,25 @@ DRY_RUN <- FALSE                  # TRUE = print prompts, do not call the LLM
 # elsewhere (see section 0B).
 if (file.exists(".Renviron")) readRenviron(".Renviron")
 
-# "openai" = commercial API, needs a key (section 0B)
-# "ollama" = free local model on your own computer (section 0C)
+# "openai"     = commercial API, needs a key (section 0B)
+# "openrouter" = many models through one key, with spending caps (section 0B2)
+# "ollama"     = free local model on your own computer (section 0C)
 PROVIDER <- "openai"
 
 if (PROVIDER == "openai") {
   BASE_URL <- "https://api.openai.com/v1"
   MODEL    <- "gpt-4o-mini"       # write down the exact model name you use
   API_KEY  <- Sys.getenv("LLM_API_KEY")  # from .Renviron, see section 0B
+} else if (PROVIDER == "openrouter") {
+  BASE_URL <- "https://openrouter.ai/api/v1"
+  MODEL    <- "openai/gpt-4o-mini"  # full model ID from openrouter.ai/models
+  API_KEY  <- Sys.getenv("LLM_API_KEY")  # from .Renviron, see section 0B2
 } else if (PROVIDER == "ollama") {
   BASE_URL <- "http://localhost:11434/v1"
   MODEL    <- "llama3.1"          # a model you pulled, see `ollama list`
   API_KEY  <- "ollama"            # any non-empty string works for Ollama
 } else {
-  stop('PROVIDER must be "openai" or "ollama".')
+  stop('PROVIDER must be "openai", "openrouter" or "ollama".')
 }
 # Another provider with an OpenAI-compatible endpoint? Put its BASE_URL and
 # MODEL (see its documentation) in the "openai" block.
@@ -261,13 +298,23 @@ build_messages <- function(persona) {
 # 4. CALLING THE MODEL AND PARSING ANSWERS (usually no need to edit)
 # =============================================================================
 
+# HTTP errors that retrying cannot fix (bad request, key, credit, model):
+# stop the run instead of waiting and failing again for every respondent.
+FATAL_STATUS <- c(400, 401, 402, 403, 404)
+
+# OpenRouter: which providers actually served the calls (saved in metadata)
+SERVED_BY <- character(0)
+
 # Send one request; retry with increasing waits if something goes wrong.
 ask_llm <- function(messages, max_retries = 5) {
   url <- paste0(sub("/$", "", BASE_URL), "/chat/completions")
   body <- list(model = MODEL, messages = messages,
                temperature = TEMPERATURE, max_tokens = 10)
+  # OpenRouter: only route to providers that do not train on your prompts
+  if (PROVIDER == "openrouter") body$provider <- list(data_collection = "deny")
 
   for (attempt in 0:(max_retries - 1)) {
+    status <- NA
     result <- tryCatch({
       resp <- request(url) |>
         req_headers(Authorization = paste("Bearer", API_KEY)) |>
@@ -275,10 +322,14 @@ ask_llm <- function(messages, max_retries = 5) {
         req_timeout(60) |>
         req_error(is_error = function(resp) FALSE) |>
         req_perform()
-      if (resp_status(resp) == 200) {
-        resp_body_json(resp)$choices[[1]]$message$content
+      status <- resp_status(resp)
+      if (status == 200) {
+        data <- resp_body_json(resp)
+        if (!is.null(data$provider))
+          SERVED_BY <<- union(SERVED_BY, data$provider)
+        data$choices[[1]]$message$content
       } else {
-        message("  HTTP ", resp_status(resp), ": ",
+        message("  HTTP ", status, ": ",
                 substr(resp_body_string(resp), 1, 200))
         NULL
       }
@@ -287,11 +338,35 @@ ask_llm <- function(messages, max_retries = 5) {
       NULL
     })
     if (!is.null(result)) return(result)
+    if (status %in% FATAL_STATUS) {
+      stop("Stopped: HTTP ", status, " will not go away by retrying. ",
+           "See 'Common errors' in section 0D. Answers so far are saved; ",
+           "run again after fixing it and the script resumes.", call. = FALSE)
+    }
     wait <- 2^attempt
     message("  Retrying in ", wait, "s...")
     Sys.sleep(wait)
   }
   NA_character_
+}
+
+# OpenRouter only: show how much credit this key has left before a real run.
+check_openrouter_credit <- function() {
+  info <- tryCatch(
+    request(paste0(sub("/$", "", BASE_URL), "/key")) |>
+      req_headers(Authorization = paste("Bearer", API_KEY)) |>
+      req_perform() |>
+      resp_body_json(),
+    error = function(e) NULL)
+  if (is.null(info)) {
+    message("Could not check OpenRouter credit (is the key correct?).")
+    return(invisible(NULL))
+  }
+  d <- info$data
+  cat(sprintf("OpenRouter key: used %.4f so far; credit limit %s; remaining %s.\n",
+              as.numeric(d$usage),
+              if (is.null(d$limit)) "NONE SET (set one!)" else d$limit,
+              if (is.null(d$limit_remaining)) "unlimited" else d$limit_remaining))
 }
 
 # Map the model's raw reply to a number on the scale (or NA).
@@ -337,6 +412,8 @@ if (DRY_RUN) {
          "(see section 0B), or use Ollama (section 0C).")
   }
 
+  if (PROVIDER == "openrouter") check_openrouter_credit()
+
   # Resume: skip respondents already answered in an earlier run
   done <- c()
   if (file.exists(OUTPUT_PATH)) {
@@ -372,8 +449,11 @@ if (DRY_RUN) {
 
   metadata <- list(
     date_generated = format(Sys.time(), tz = "UTC", usetz = TRUE),
+    provider       = PROVIDER,
     base_url       = BASE_URL,
     model          = MODEL,
+    # OpenRouter only: providers that served the calls of this run
+    served_by      = if (length(SERVED_BY)) I(SERVED_BY) else NULL,
     temperature    = TEMPERATURE,
     prompt_version = PROMPT_VERSION,
     prompt_example = build_messages("<PERSONA>"),
