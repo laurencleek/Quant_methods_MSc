@@ -8,6 +8,7 @@
 *.dta
 # ...except the small teaching data file shared with students
 !Week5-ZA5300_en_v6_0_0.dta
+!example_data.csv
 *.sav
 *.sqlite
 *.db

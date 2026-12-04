@@ -159,7 +159,7 @@ DRY_RUN = False                     # True = print prompts, do not call the LLM
 # --- Model and provider ------------------------------------------------------
 # "openai" = commercial API, needs a key (section 0B)
 # "ollama" = free local model on your own computer (section 0C)
-PROVIDER = "openai"
+PROVIDER = "ollama"
 
 if PROVIDER == "openai":
     BASE_URL = "https://api.openai.com/v1"
